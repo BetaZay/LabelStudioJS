@@ -5,7 +5,7 @@ Small JavaScript client for your custom LabelStudio service.
 ## Install
 
 ```bash
-npm install ./
+npm i labelstudio-js-client
 ```
 
 ## Quick Start
@@ -87,12 +87,10 @@ const code = LabelStudio.convertJsonToJs(payload, { includePrintCall: true });
 console.log(code);
 ```
 
-## Publishing
+## Error Handling
 
-Before publishing:
+Common failure cases now throw explicit errors:
 
-1. Update `package.json` repository URLs.
-2. Bump version in `package.json`.
-3. Run `npm test`.
-4. Run `npm pack --dry-run` and verify package contents.
-5. Publish with `npm publish`.
+- `ServiceUnavailableError`: backend service is not reachable.
+- `DiscoveryError` with code `NO_PRINTERS`: no printers discovered.
+- `DiscoveryError` with code `NO_LABELS`: no labels discovered.

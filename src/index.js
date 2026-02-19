@@ -57,6 +57,33 @@ class LabelElementBuilder {
   }
 }
 
+class LabelStudioError extends Error {
+  constructor(message, { code, status, cause } = {}) {
+    super(message);
+    this.name = 'LabelStudioError';
+    this.code = code;
+    this.status = status;
+    this.cause = cause;
+  }
+}
+
+class ServiceUnavailableError extends LabelStudioError {
+  constructor(baseUrl, cause) {
+    super(`LabelStudio service is unavailable at ${baseUrl}. Is the backend running?`, {
+      code: 'SERVICE_UNAVAILABLE',
+      cause
+    });
+    this.name = 'ServiceUnavailableError';
+  }
+}
+
+class DiscoveryError extends LabelStudioError {
+  constructor(message, code) {
+    super(message, { code });
+    this.name = 'DiscoveryError';
+  }
+}
+
 function toCodeLiteral(value) {
   return JSON.stringify(value);
 }
@@ -241,7 +268,8 @@ class LabelStudioClient {
     this.baseUrl = baseUrl.replace(/\/+$/, '');
     this.defaultCopies = defaultCopies;
     this.preferredPrinters = preferredPrinters;
-    this.fetch = fetchImpl;
+    const fetchContext = typeof window !== 'undefined' ? window : globalThis;
+    this.fetch = (input, init) => fetchImpl.call(fetchContext, input, init);
 
     this.printers = [];
     this.labels = {};
@@ -257,6 +285,21 @@ class LabelStudioClient {
       this.getLabels({ refresh: true })
     ]);
 
+    if (!Array.isArray(printers) || printers.length === 0) {
+      throw new DiscoveryError(
+        'No printers were found. Check printer connection and backend configuration.',
+        'NO_PRINTERS'
+      );
+    }
+
+    const labelCount = labels && typeof labels === 'object' ? Object.keys(labels).length : 0;
+    if (labelCount === 0) {
+      throw new DiscoveryError(
+        'No labels were found from the backend. Check label registry/configuration.',
+        'NO_LABELS'
+      );
+    }
+
     if (autoSelectPrinter && !this.selectedPrinter) {
       this.selectedPrinter = this.autoSelectPrinter(printers);
     }
@@ -270,8 +313,12 @@ class LabelStudioClient {
   }
 
   async request(path, options = {}) {
-    const response = await this.fetch(`${this.baseUrl}${path}`, options);
-    return response;
+    try {
+      const response = await this.fetch(`${this.baseUrl}${path}`, options);
+      return response;
+    } catch (error) {
+      throw new ServiceUnavailableError(this.baseUrl, error);
+    }
   }
 
   async health() {
@@ -333,6 +380,12 @@ class LabelStudioClient {
     const availablePrinters = Array.isArray(this.printers) ? this.printers : [];
 
     if (!printerName) {
+      if (availablePrinters.length === 0) {
+        throw new DiscoveryError(
+          'No printers available to select. Call init() first and verify printer discovery.',
+          'NO_PRINTERS'
+        );
+      }
       this.selectedPrinter = availablePrinters[0] || null;
       return this;
     }
@@ -341,6 +394,13 @@ class LabelStudioClient {
     const requested = String(printerName).toLowerCase();
     const exact = availablePrinters.find((printer) => printer.toLowerCase() === requested);
     const contains = availablePrinters.find((printer) => printer.toLowerCase().includes(requested));
+
+    if (!exact && !contains && availablePrinters.length === 0) {
+      throw new DiscoveryError(
+        'No printers available to select. Call init() first and verify printer discovery.',
+        'NO_PRINTERS'
+      );
+    }
 
     this.selectedPrinter = exact || contains || availablePrinters[0] || printerName;
     return this;
@@ -530,4 +590,5 @@ export class LabelStudio {
 }
 
 export { LabelStudioClient };
+export { LabelStudioError, ServiceUnavailableError, DiscoveryError };
 export default LabelStudio;

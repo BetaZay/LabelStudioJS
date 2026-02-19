@@ -1,7 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import LabelStudio, { Label, LabelStudioClient } from '../src/index.js';
+import LabelStudio, {
+  DiscoveryError,
+  Label,
+  LabelStudioClient,
+  ServiceUnavailableError
+} from '../src/index.js';
 
 test('Label builder creates supported object types', () => {
   const label = new Label();
@@ -23,6 +28,7 @@ test('Label builder creates supported object types', () => {
 
 test('Client payload supports single and bulk labels', () => {
   const client = new LabelStudioClient({ fetchImpl: async () => ({ ok: true, text: async () => 'ok' }) });
+  client.printers = ['DYMO LabelWriter 450'];
   client.setPrinter('DYMO LabelWriter 450');
   client.setLabel('dymo.address.30252');
 
@@ -72,6 +78,51 @@ test('setPrinter falls back to first discovered printer', () => {
 
   client.setPrinter();
   assert.equal(client.selectedPrinter, 'DYMO A');
+});
+
+test('init throws ServiceUnavailableError when backend is offline', async () => {
+  const client = new LabelStudioClient({
+    fetchImpl: async () => {
+      throw new TypeError('fetch failed');
+    }
+  });
+
+  await assert.rejects(
+    async () => client.init(),
+    (error) => error instanceof ServiceUnavailableError && error.code === 'SERVICE_UNAVAILABLE'
+  );
+});
+
+test('init throws DiscoveryError when no printers are found', async () => {
+  let calls = 0;
+  const client = new LabelStudioClient({
+    fetchImpl: async (url) => {
+      calls += 1;
+      if (url.endsWith('/health')) return { ok: true, text: async () => 'ok' };
+      if (url.endsWith('/printers')) return { ok: true, json: async () => [] };
+      if (url.endsWith('/labels')) return { ok: true, json: async () => ({ 'dymo.address.30252': {} }) };
+      throw new Error('unexpected url');
+    }
+  });
+
+  await assert.rejects(
+    async () => client.init(),
+    (error) => error instanceof DiscoveryError && error.code === 'NO_PRINTERS'
+  );
+  assert.ok(calls >= 3);
+});
+
+test('request invokes fetch with global context', async () => {
+  let calledThis = null;
+  function fakeFetch() {
+    calledThis = this;
+    return Promise.resolve({ ok: true, text: async () => 'ok' });
+  }
+
+  const client = new LabelStudioClient({ fetchImpl: fakeFetch });
+  await client.health();
+
+  assert.equal(calledThis, globalThis);
 });
 
 test('Singleton facade exposes Label and Lable aliases', () => {
