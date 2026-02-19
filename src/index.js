@@ -11,8 +11,10 @@ class LabelElementBuilder {
   }
 
   size(value) {
-    if (this.object.type === 'i-text') {
+    if (isTextType(this.object.type)) {
       this.object.fontSize = value;
+      this.object.scaleX = 1;
+      this.object.scaleY = 1;
     } else {
       this.object.width = value;
       this.object.height = value;
@@ -23,6 +25,12 @@ class LabelElementBuilder {
   dimensions(width, height) {
     this.object.width = width;
     this.object.height = height;
+    if (isTextType(this.object.type)) {
+      this.object.autoFitBoxWidth = width;
+      this.object.autoFitBoxHeight = height;
+      this.object.scaleX = 1;
+      this.object.scaleY = 1;
+    }
     return this;
   }
 
@@ -44,6 +52,24 @@ class LabelElementBuilder {
 
   weight(fontWeight) {
     this.object.fontWeight = fontWeight;
+    return this;
+  }
+
+  align(value) {
+    this.object.textAlign = value;
+    return this;
+  }
+
+  autoFit(enabled = true, box = {}) {
+    this.object.autoFit = !!enabled;
+    if (box.width != null) {
+      this.object.autoFitBoxWidth = box.width;
+      if (this.object.width == null) this.object.width = box.width;
+    }
+    if (box.height != null) {
+      this.object.autoFitBoxHeight = box.height;
+      if (this.object.height == null) this.object.height = box.height;
+    }
     return this;
   }
 
@@ -84,6 +110,10 @@ class DiscoveryError extends LabelStudioError {
   }
 }
 
+function isTextType(type) {
+  return type === 'i-text' || type === 'textbox' || type === 'text';
+}
+
 function toCodeLiteral(value) {
   return JSON.stringify(value);
 }
@@ -93,9 +123,8 @@ function buildAddCall(object, labelVarName) {
   const type = object?.type;
   const options = { ...object };
 
-  if (type === 'i-text') {
+  if (isTextType(type)) {
     const text = options.text ?? '';
-    delete options.type;
     delete options.text;
     return `${labelVarName}.addText(${toCodeLiteral(text)}, ${JSON.stringify(options)}).done();`;
   }
@@ -199,12 +228,32 @@ export class Label {
   }
 
   addText(text, options = {}) {
+    const type = options.type || 'textbox';
     const object = {
-      type: 'i-text',
+      type,
       text,
       fill: 'black',
+      fontFamily: 'Arial',
+      textAlign: 'left',
+      autoFit: false,
+      width: type === 'textbox' && options.width == null ? 420 : options.width,
+      scaleX: 1,
+      scaleY: 1,
       ...options
     };
+
+    if (isTextType(type)) {
+      object.scaleX = 1;
+      object.scaleY = 1;
+    }
+
+    if (isTextType(type) && object.autoFitBoxWidth == null && object.width != null) {
+      object.autoFitBoxWidth = object.width;
+    }
+    if (isTextType(type) && object.autoFitBoxHeight == null && object.height != null) {
+      object.autoFitBoxHeight = object.height;
+    }
+
     this.objects.push(object);
     return new LabelElementBuilder(this, object);
   }
@@ -278,6 +327,11 @@ class LabelStudioClient {
   }
 
   async init({ autoSelectPrinter = true } = {}) {
+    console.info('[LabelStudio] init:start', {
+      baseUrl: this.baseUrl,
+      autoSelectPrinter
+    });
+
     await this.health();
 
     const [printers, labels] = await Promise.all([
@@ -300,9 +354,22 @@ class LabelStudioClient {
       );
     }
 
+    console.info('[LabelStudio] init:discovered', {
+      printers: printers.length,
+      labels: labelCount
+    });
+
     if (autoSelectPrinter && !this.selectedPrinter) {
       this.selectedPrinter = this.autoSelectPrinter(printers);
+      console.info('[LabelStudio] init:auto-selected-printer', {
+        printer: this.selectedPrinter
+      });
     }
+
+    console.info('[LabelStudio] init:ready', {
+      selectedPrinter: this.selectedPrinter,
+      selectedLabel: this.selectedLabel
+    });
 
     return {
       printers,
@@ -378,6 +445,10 @@ class LabelStudioClient {
 
   setPrinter(printerName) {
     const availablePrinters = Array.isArray(this.printers) ? this.printers : [];
+    console.info('[LabelStudio] setPrinter:request', {
+      requested: printerName || null,
+      discovered: availablePrinters.length
+    });
 
     if (!printerName) {
       if (availablePrinters.length === 0) {
@@ -387,6 +458,9 @@ class LabelStudioClient {
         );
       }
       this.selectedPrinter = availablePrinters[0] || null;
+      console.info('[LabelStudio] setPrinter:fallback-first', {
+        selected: this.selectedPrinter
+      });
       return this;
     }
 
@@ -402,7 +476,12 @@ class LabelStudioClient {
       );
     }
 
+    const usedFallback = !exact && !contains && availablePrinters.length > 0;
     this.selectedPrinter = exact || contains || availablePrinters[0] || printerName;
+    console.info('[LabelStudio] setPrinter:selected', {
+      selected: this.selectedPrinter,
+      fallback: usedFallback
+    });
     return this;
   }
 

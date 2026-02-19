@@ -24,7 +24,21 @@ LabelStudio.setLabel('dymo.address.30252');
 
 const label = new LabelStudio.Label();
 label
-  .addText('Order #100045').size(40).at(60, 70).weight('bold').done()
+  .addText('Order #100045', {
+    left: 60,
+    top: 70,
+    width: 500,
+    height: 80,
+    fontSize: 40,
+    textAlign: 'left',
+    autoFit: false
+  }).done()
+  .addText('Property of SecureErase, LLC', {
+    left: 150,
+    top: 220,
+    width: 540,
+    height: 70
+  }).align('center').autoFit(true, { width: 540, height: 70 }).done()
   .addBarcode('0192-XY-445901').dimensions(780, 190).at(55, 130).done()
   .addQrCode('https://example.com/track/INV-100045').size(240).at(40, 20).done();
 
@@ -58,6 +72,8 @@ Element builder methods work for text/barcode/qr/image and return to label with 
 - `.color(fill)`
 - `.font(family)`
 - `.weight(fontWeight)`
+- `.align('left' | 'center' | 'right')`
+- `.autoFit(enabled, { width?, height? })`
 - `.options(object)`
 
 Label methods:
@@ -78,7 +94,17 @@ const payload = {
   printer: 'DYMO LabelWriter 450',
   label: 'dymo.address.30252',
   objects: [
-    { type: 'i-text', text: 'Order #100045', left: 60, top: 70, fontSize: 40 },
+    {
+      type: 'textbox',
+      text: 'Order #100045',
+      left: 60,
+      top: 70,
+      width: 500,
+      height: 80,
+      fontSize: 40,
+      textAlign: 'left',
+      autoFit: false
+    },
     { type: 'barcode', barcodeType: 'code128', barcodeData: '0192-XY-445901', left: 55, top: 130 }
   ]
 };

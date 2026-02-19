@@ -1,6 +1,6 @@
 {
   "name": "labelstudio-js-client",
-  "version": "0.2.2",
+  "version": "0.2.3",
   "description": "Small JavaScript client for the custom LabelStudio service",
   "type": "module",
   "main": "./src/index.js",

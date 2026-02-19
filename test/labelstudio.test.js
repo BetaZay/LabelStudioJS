@@ -19,11 +19,53 @@ test('Label builder creates supported object types', () => {
 
   const json = label.toJSON();
   assert.equal(json.objects.length, 4);
-  assert.equal(json.objects[0].type, 'i-text');
+  assert.equal(json.objects[0].type, 'textbox');
   assert.equal(json.objects[0].fontSize, 24);
+  assert.equal(json.objects[0].scaleX, 1);
+  assert.equal(json.objects[0].scaleY, 1);
   assert.equal(json.objects[1].type, 'barcode');
   assert.equal(json.objects[2].type, 'qrcode');
   assert.equal(json.objects[3].type, 'image');
+});
+
+test('Text helpers support align and autoFit box metadata', () => {
+  const label = new Label();
+  label
+    .addText('Property of SecureErase, LLC', { width: 540, height: 70 })
+    .align('center')
+    .autoFit(true, { width: 540, height: 70 })
+    .done();
+
+  const textObject = label.toJSON().objects[0];
+  assert.equal(textObject.type, 'textbox');
+  assert.equal(textObject.textAlign, 'center');
+  assert.equal(textObject.autoFit, true);
+  assert.equal(textObject.autoFitBoxWidth, 540);
+  assert.equal(textObject.autoFitBoxHeight, 70);
+});
+
+test('autoFit sets width/height when box dimensions are provided', () => {
+  const label = new Label();
+  label.addText('Auto fit text').autoFit(true, { width: 420, height: 60 }).done();
+
+  const textObject = label.toJSON().objects[0];
+  assert.equal(textObject.width, 420);
+  assert.equal(textObject.height, 60);
+  assert.equal(textObject.autoFitBoxWidth, 420);
+  assert.equal(textObject.autoFitBoxHeight, 60);
+});
+
+test('Text dimensions update box fit fields and keep scale at 1', () => {
+  const label = new Label();
+  label.addText('Sized Text', { scaleX: 2, scaleY: 2 }).dimensions(400, 60).done();
+
+  const textObject = label.toJSON().objects[0];
+  assert.equal(textObject.width, 400);
+  assert.equal(textObject.height, 60);
+  assert.equal(textObject.autoFitBoxWidth, 400);
+  assert.equal(textObject.autoFitBoxHeight, 60);
+  assert.equal(textObject.scaleX, 1);
+  assert.equal(textObject.scaleY, 1);
 });
 
 test('Client payload supports single and bulk labels', () => {
@@ -140,7 +182,7 @@ test('JSON to JS converter generates builder code', () => {
       label: 'dymo.address.30252',
       copies: 2,
       objects: [
-        { type: 'i-text', text: 'Order #1', left: 10, top: 20, fontSize: 30 },
+        { type: 'textbox', text: 'Order #1', left: 10, top: 20, fontSize: 30 },
         { type: 'barcode', barcodeType: 'code128', barcodeData: 'ABC-123', width: 200, height: 80 },
         { type: 'qrcode', barcodeType: 'qrcode', barcodeData: 'https://example.com' }
       ]
@@ -154,4 +196,16 @@ test('JSON to JS converter generates builder code', () => {
   assert.match(code, /\.addQrCode\("https:\/\/example\.com"/);
   assert.match(code, /LabelStudio\.setPrinter\("DYMO LabelWriter 450"\);/);
   assert.match(code, /await LabelStudio\.print\(label, \{ copies: 2 \}\);/);
+});
+
+test('JSON to JS converter maps i-text and text through addText', () => {
+  const code = LabelStudio.convertJsonToJs({
+    objects: [
+      { type: 'i-text', text: 'Legacy i-text', left: 10, top: 10 },
+      { type: 'text', text: 'Legacy text', left: 20, top: 20 }
+    ]
+  });
+
+  assert.match(code, /\.addText\("Legacy i-text"/);
+  assert.match(code, /\.addText\("Legacy text"/);
 });

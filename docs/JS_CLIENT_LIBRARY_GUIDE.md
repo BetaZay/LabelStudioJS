@@ -237,12 +237,16 @@ Example template text object:
 
 ```json
 {
-  "type": "i-text",
+  "type": "textbox",
   "text": "Ticket {{ticket.id}}",
   "left": 80,
   "top": 60,
+  "width": 420,
+  "height": 70,
   "fontSize": 40,
-  "fontFamily": "Arial"
+  "fontFamily": "Arial",
+  "textAlign": "left",
+  "autoFit": false
 }
 ```
 
@@ -346,4 +350,3 @@ Minimum recommended handling:
 - `docs/JSON_PRINTING.md`
 - `docs/examples/js-client.mjs`
 - `docs/examples/template-dynamic.json`
-
