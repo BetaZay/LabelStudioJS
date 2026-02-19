@@ -1,0 +1,33 @@
+{
+  "printer": "DYMO LabelWriter 450",
+  "label": "dymo.address.30252",
+  "copies": 1,
+  "labels": [
+    {
+      "objects": [
+        { "type": "i-text", "text": "1", "left": 120, "top": 50, "fontSize": 120, "fontWeight": "bold", "fill": "black" }
+      ]
+    },
+    {
+      "objects": [
+        { "type": "i-text", "text": "2", "left": 120, "top": 50, "fontSize": 120, "fontWeight": "bold", "fill": "black" }
+      ]
+    },
+    {
+      "objects": [
+        { "type": "i-text", "text": "3", "left": 120, "top": 50, "fontSize": 120, "fontWeight": "bold", "fill": "black" }
+      ]
+    },
+    {
+      "objects": [
+        { "type": "i-text", "text": "4", "left": 120, "top": 50, "fontSize": 120, "fontWeight": "bold", "fill": "black" }
+      ]
+    },
+    {
+      "objects": [
+        { "type": "i-text", "text": "5", "left": 120, "top": 50, "fontSize": 120, "fontWeight": "bold", "fill": "black" }
+      ]
+    }
+  ]
+}
+

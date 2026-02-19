@@ -1,0 +1,25 @@
+{
+  "printer": "DYMO LabelWriter 450",
+  "label": "dymo.address.30252",
+  "copies": 1,
+  "objects": [
+    {
+      "type": "i-text",
+      "text": "SKU 0192-XY",
+      "left": 55,
+      "top": 30,
+      "fontSize": 24,
+      "fill": "black"
+    },
+    {
+      "type": "barcode",
+      "barcodeType": "code128",
+      "barcodeData": "0192-XY-445901",
+      "left": 55,
+      "top": 70,
+      "width": 780,
+      "height": 190
+    }
+  ]
+}
+

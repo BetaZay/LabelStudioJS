@@ -1,0 +1,533 @@
+class LabelElementBuilder {
+  constructor(label, object) {
+    this.label = label;
+    this.object = object;
+  }
+
+  at(left, top) {
+    this.object.left = left;
+    this.object.top = top;
+    return this;
+  }
+
+  size(value) {
+    if (this.object.type === 'i-text') {
+      this.object.fontSize = value;
+    } else {
+      this.object.width = value;
+      this.object.height = value;
+    }
+    return this;
+  }
+
+  dimensions(width, height) {
+    this.object.width = width;
+    this.object.height = height;
+    return this;
+  }
+
+  scale(x, y = x) {
+    this.object.scaleX = x;
+    this.object.scaleY = y;
+    return this;
+  }
+
+  color(fill) {
+    this.object.fill = fill;
+    return this;
+  }
+
+  font(family) {
+    this.object.fontFamily = family;
+    return this;
+  }
+
+  weight(fontWeight) {
+    this.object.fontWeight = fontWeight;
+    return this;
+  }
+
+  options(opts = {}) {
+    Object.assign(this.object, opts);
+    return this;
+  }
+
+  done() {
+    return this.label;
+  }
+}
+
+function toCodeLiteral(value) {
+  return JSON.stringify(value);
+}
+
+function buildAddCall(object, labelVarName) {
+  // Normalize JSON object types into the nearest fluent builder call.
+  const type = object?.type;
+  const options = { ...object };
+
+  if (type === 'i-text') {
+    const text = options.text ?? '';
+    delete options.type;
+    delete options.text;
+    return `${labelVarName}.addText(${toCodeLiteral(text)}, ${JSON.stringify(options)}).done();`;
+  }
+
+  if (type === 'qrcode') {
+    const data = options.barcodeData ?? '';
+    delete options.type;
+    delete options.barcodeData;
+    delete options.barcodeType;
+    return `${labelVarName}.addQrCode(${toCodeLiteral(data)}, ${JSON.stringify(options)}).done();`;
+  }
+
+  if (type === 'barcode') {
+    const data = options.barcodeData ?? '';
+    delete options.type;
+    delete options.barcodeData;
+    return `${labelVarName}.addBarcode(${toCodeLiteral(data)}, ${JSON.stringify(options)}).done();`;
+  }
+
+  if (type === 'image' && options.isBarcode && options.barcodeType === 'qrcode') {
+    const data = options.barcodeData ?? '';
+    delete options.type;
+    delete options.barcodeData;
+    delete options.barcodeType;
+    delete options.isBarcode;
+    return `${labelVarName}.addQrCode(${toCodeLiteral(data)}, ${JSON.stringify(options)}).done();`;
+  }
+
+  if (type === 'image' && options.isBarcode) {
+    const data = options.barcodeData ?? '';
+    delete options.type;
+    delete options.barcodeData;
+    delete options.isBarcode;
+    return `${labelVarName}.addBarcode(${toCodeLiteral(data)}, ${JSON.stringify(options)}).done();`;
+  }
+
+  if (type === 'image') {
+    const src = options.src ?? '';
+    delete options.type;
+    delete options.src;
+    return `${labelVarName}.addImage(${toCodeLiteral(src)}, ${JSON.stringify(options)}).done();`;
+  }
+
+  return `${labelVarName}.addObject(${JSON.stringify(object)});`;
+}
+
+export function convertJsonToJs(
+  payload,
+  { labelVarName = 'label', facadeName = 'LabelStudio', includePrintCall = false } = {}
+) {
+  if (!payload || typeof payload !== 'object') {
+    throw new Error('convertJsonToJs expects a JSON object payload');
+  }
+
+  const lines = [`const ${labelVarName} = new ${facadeName}.Label();`];
+  const rootObjects = payload.design?.objects || payload.objects;
+  const bulkDesigns = payload.labels || payload.designs;
+
+  if (Array.isArray(rootObjects)) {
+    for (const object of rootObjects) {
+      lines.push(buildAddCall(object, labelVarName));
+    }
+  } else if (Array.isArray(bulkDesigns) && bulkDesigns.length > 0) {
+    // Bulk mode keeps each input design as one label in the generated JS.
+    lines.push('const labels = [];');
+    lines.push(`const designsJson = ${JSON.stringify(bulkDesigns, null, 2)};`);
+    lines.push('for (const design of designsJson) {');
+    lines.push(`  const ${labelVarName}Item = new ${facadeName}.Label();`);
+    lines.push(`  for (const object of design.objects || []) {`);
+    lines.push(`    ${labelVarName}Item.addObject(object);`);
+    lines.push('  }');
+    lines.push(`  labels.push(${labelVarName}Item);`);
+    lines.push('}');
+  } else {
+    throw new Error('Payload must include objects, design.objects, labels, or designs');
+  }
+
+  if (payload.printer) {
+    lines.push(`${facadeName}.setPrinter(${toCodeLiteral(payload.printer)});`);
+  }
+
+  if (payload.label || payload.labelType) {
+    lines.push(`${facadeName}.setLabel(${toCodeLiteral(payload.label || payload.labelType)});`);
+  }
+
+  if (includePrintCall) {
+    if (Array.isArray(bulkDesigns) && bulkDesigns.length > 0) {
+      lines.push(`await ${facadeName}.printBulk(labels, { copies: ${Number(payload.copies || 1)} });`);
+    } else {
+      lines.push(`await ${facadeName}.print(${labelVarName}, { copies: ${Number(payload.copies || 1)} });`);
+    }
+  }
+
+  return lines.join('\n');
+}
+
+export class Label {
+  constructor(initial = {}) {
+    this.version = initial.version ?? 1;
+    this.objects = Array.isArray(initial.objects) ? [...initial.objects] : [];
+  }
+
+  addText(text, options = {}) {
+    const object = {
+      type: 'i-text',
+      text,
+      fill: 'black',
+      ...options
+    };
+    this.objects.push(object);
+    return new LabelElementBuilder(this, object);
+  }
+
+  addBarcode(data, options = {}) {
+    const object = {
+      type: 'barcode',
+      barcodeType: options.barcodeType || 'code128',
+      barcodeData: data,
+      ...options
+    };
+    this.objects.push(object);
+    return new LabelElementBuilder(this, object);
+  }
+
+  addQrCode(data, options = {}) {
+    const object = {
+      type: 'qrcode',
+      barcodeType: 'qrcode',
+      barcodeData: data,
+      ...options
+    };
+    this.objects.push(object);
+    return new LabelElementBuilder(this, object);
+  }
+
+  addImage(src, options = {}) {
+    const object = {
+      type: 'image',
+      src,
+      ...options
+    };
+    this.objects.push(object);
+    return new LabelElementBuilder(this, object);
+  }
+
+  addObject(object) {
+    this.objects.push({ ...object });
+    return this;
+  }
+
+  toJSON() {
+    return {
+      version: this.version,
+      objects: [...this.objects]
+    };
+  }
+}
+
+class LabelStudioClient {
+  constructor({
+    baseUrl = 'http://localhost:3966',
+    defaultCopies = 1,
+    preferredPrinters = [],
+    fetchImpl = globalThis.fetch
+  } = {}) {
+    if (typeof fetchImpl !== 'function') {
+      throw new Error('A fetch implementation is required');
+    }
+
+    this.baseUrl = baseUrl.replace(/\/+$/, '');
+    this.defaultCopies = defaultCopies;
+    this.preferredPrinters = preferredPrinters;
+    this.fetch = fetchImpl;
+
+    this.printers = [];
+    this.labels = {};
+    this.selectedPrinter = null;
+    this.selectedLabel = null;
+  }
+
+  async init({ autoSelectPrinter = true } = {}) {
+    await this.health();
+
+    const [printers, labels] = await Promise.all([
+      this.getPrinters({ refresh: true }),
+      this.getLabels({ refresh: true })
+    ]);
+
+    if (autoSelectPrinter && !this.selectedPrinter) {
+      this.selectedPrinter = this.autoSelectPrinter(printers);
+    }
+
+    return {
+      printers,
+      labels,
+      selectedPrinter: this.selectedPrinter,
+      selectedLabel: this.selectedLabel
+    };
+  }
+
+  async request(path, options = {}) {
+    const response = await this.fetch(`${this.baseUrl}${path}`, options);
+    return response;
+  }
+
+  async health() {
+    const response = await this.request('/health');
+    if (!response.ok) {
+      throw new Error(`Health check failed (${response.status})`);
+    }
+    return response.text();
+  }
+
+  async getPrinters({ refresh = false } = {}) {
+    if (!refresh && this.printers.length > 0) {
+      return this.printers;
+    }
+
+    const response = await this.request('/printers');
+    if (!response.ok) {
+      throw new Error(`Failed to fetch printers (${response.status})`);
+    }
+
+    this.printers = await response.json();
+    return this.printers;
+  }
+
+  async getLabels({ refresh = false } = {}) {
+    if (!refresh && Object.keys(this.labels).length > 0) {
+      return this.labels;
+    }
+
+    const response = await this.request('/labels');
+    if (!response.ok) {
+      throw new Error(`Failed to fetch labels (${response.status})`);
+    }
+
+    this.labels = await response.json();
+    return this.labels;
+  }
+
+  autoSelectPrinter(printers) {
+    if (!Array.isArray(printers) || printers.length === 0) {
+      return null;
+    }
+
+    // Match preferred list first, then fall back to a DYMO match, then first printer.
+    for (const preferred of this.preferredPrinters) {
+      const pattern = String(preferred).toLowerCase();
+      const exact = printers.find((printer) => printer.toLowerCase() === pattern);
+      if (exact) return exact;
+
+      const contains = printers.find((printer) => printer.toLowerCase().includes(pattern));
+      if (contains) return contains;
+    }
+
+    const dymo = printers.find((printer) => printer.toLowerCase().includes('dymo'));
+    return dymo || printers[0];
+  }
+
+  setPrinter(printerName) {
+    const availablePrinters = Array.isArray(this.printers) ? this.printers : [];
+
+    if (!printerName) {
+      this.selectedPrinter = availablePrinters[0] || null;
+      return this;
+    }
+
+    // Accept both exact and partial names, with a final fallback to the first device.
+    const requested = String(printerName).toLowerCase();
+    const exact = availablePrinters.find((printer) => printer.toLowerCase() === requested);
+    const contains = availablePrinters.find((printer) => printer.toLowerCase().includes(requested));
+
+    this.selectedPrinter = exact || contains || availablePrinters[0] || printerName;
+    return this;
+  }
+
+  setLabel(labelId) {
+    this.selectedLabel = labelId;
+    return this;
+  }
+
+  newLabel(initial = {}) {
+    return new Label(initial);
+  }
+
+  renderTemplate(template, data = {}) {
+    const clone = structuredClone(template);
+
+    const replaceTokens = (value) => {
+      if (typeof value !== 'string') {
+        return value;
+      }
+
+      // Supports nested keys like {{ticket.id}}.
+      return value.replace(/\{\{([a-zA-Z0-9_.-]+)\}\}/g, (_, key) => {
+        const resolved = key
+          .split('.')
+          .reduce((acc, part) => (acc == null ? acc : acc[part]), data);
+
+        return resolved == null ? '' : String(resolved);
+      });
+    };
+
+    const walk = (node) => {
+      if (Array.isArray(node)) {
+        return node.map(walk);
+      }
+
+      if (node && typeof node === 'object') {
+        for (const property of Object.keys(node)) {
+          node[property] = walk(node[property]);
+        }
+        return node;
+      }
+
+      return replaceTokens(node);
+    };
+
+    return walk(clone);
+  }
+
+  buildPayload({ design, designs, printer, label, copies } = {}) {
+    const resolvedPrinter = printer || this.selectedPrinter;
+    const resolvedLabel = label || this.selectedLabel;
+    const resolvedCopies = Math.max(1, Number(copies || this.defaultCopies || 1));
+
+    if (!resolvedPrinter) {
+      throw new Error('No printer selected. Use setPrinter() or pass printer in options.');
+    }
+
+    if (!resolvedLabel) {
+      throw new Error('No label selected. Use setLabel() or pass label in options.');
+    }
+
+    // Accept both plain JSON designs and fluent Label instances.
+    const normalizeDesign = (value) => {
+      if (value instanceof Label) {
+        return value.toJSON();
+      }
+      return value;
+    };
+
+    if (design) {
+      const normalized = normalizeDesign(design);
+      return {
+        version: normalized.version ?? 1,
+        printer: resolvedPrinter,
+        label: resolvedLabel,
+        labelType: resolvedLabel,
+        copies: resolvedCopies,
+        objects: normalized.objects || []
+      };
+    }
+
+    if (Array.isArray(designs) && designs.length > 0) {
+      return {
+        version: 1,
+        printer: resolvedPrinter,
+        label: resolvedLabel,
+        labelType: resolvedLabel,
+        copies: resolvedCopies,
+        labels: designs.map((entry) => {
+          const normalized = normalizeDesign(entry);
+          return { objects: normalized.objects || [] };
+        })
+      };
+    }
+
+    throw new Error('buildPayload requires a design or a non-empty designs array');
+  }
+
+  async printJson(payload) {
+    const response = await this.request('/print/json', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload)
+    });
+
+    const responseBody = await response.json().catch(() => ({}));
+    if (!response.ok) {
+      throw new Error(responseBody.error || `Print failed (${response.status})`);
+    }
+
+    return responseBody;
+  }
+
+  async print(design, options = {}) {
+    const payload = this.buildPayload({ design, ...options });
+    return this.printJson(payload);
+  }
+
+  async printBulk(designs, options = {}) {
+    const payload = this.buildPayload({ designs, ...options });
+    return this.printJson(payload);
+  }
+}
+
+const singletonClient = new LabelStudioClient();
+
+export class LabelStudio {
+  static Label = Label;
+  static Lable = Label;
+
+  static configure(options = {}) {
+    Object.assign(singletonClient, new LabelStudioClient(options));
+    return this;
+  }
+
+  static init(options = {}) {
+    return singletonClient.init(options);
+  }
+
+  static health() {
+    return singletonClient.health();
+  }
+
+  static getPrinters(options) {
+    return singletonClient.getPrinters(options);
+  }
+
+  static getLabels(options) {
+    return singletonClient.getLabels(options);
+  }
+
+  static setPrinter(printerName) {
+    singletonClient.setPrinter(printerName);
+    return this;
+  }
+
+  static setLabel(labelId) {
+    singletonClient.setLabel(labelId);
+    return this;
+  }
+
+  static newLabel(initial = {}) {
+    return singletonClient.newLabel(initial);
+  }
+
+  static buildPayload(options = {}) {
+    return singletonClient.buildPayload(options);
+  }
+
+  static print(design, options = {}) {
+    return singletonClient.print(design, options);
+  }
+
+  static printBulk(designs, options = {}) {
+    return singletonClient.printBulk(designs, options);
+  }
+
+  static renderTemplate(template, data = {}) {
+    return singletonClient.renderTemplate(template, data);
+  }
+
+  static convertJsonToJs(payload, options = {}) {
+    return convertJsonToJs(payload, options);
+  }
+}
+
+export { LabelStudioClient };
+export default LabelStudio;

@@ -1,0 +1,25 @@
+{
+  "printer": "Dymo-LabelWriter-450",
+  "label": "dymo.address.30252",
+  "copies": 2,
+  "objects": [
+    {
+      "type": "i-text",
+      "text": "Order #100045",
+      "left": 60,
+      "top": 70,
+      "fontSize": 40,
+      "fontWeight": "bold",
+      "fill": "black"
+    },
+    {
+      "type": "i-text",
+      "text": "Ship: Ground",
+      "left": 60,
+      "top": 130,
+      "fontSize": 28,
+      "fill": "black"
+    }
+  ]
+}
+

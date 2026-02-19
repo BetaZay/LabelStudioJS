@@ -1,0 +1,106 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+
+import LabelStudio, { Label, LabelStudioClient } from '../src/index.js';
+
+test('Label builder creates supported object types', () => {
+  const label = new Label();
+
+  label
+    .addText('Hello').size(24).at(10, 20).weight('bold').done()
+    .addBarcode('ABC-123').dimensions(200, 80).at(15, 40).done()
+    .addQrCode('https://example.com').size(120).at(250, 20).done()
+    .addImage('data:image/png;base64,abc').dimensions(50, 50).at(390, 20).done();
+
+  const json = label.toJSON();
+  assert.equal(json.objects.length, 4);
+  assert.equal(json.objects[0].type, 'i-text');
+  assert.equal(json.objects[0].fontSize, 24);
+  assert.equal(json.objects[1].type, 'barcode');
+  assert.equal(json.objects[2].type, 'qrcode');
+  assert.equal(json.objects[3].type, 'image');
+});
+
+test('Client payload supports single and bulk labels', () => {
+  const client = new LabelStudioClient({ fetchImpl: async () => ({ ok: true, text: async () => 'ok' }) });
+  client.setPrinter('DYMO LabelWriter 450');
+  client.setLabel('dymo.address.30252');
+
+  const single = client.buildPayload({
+    design: new Label().addText('One').done()
+  });
+
+  assert.equal(single.printer, 'DYMO LabelWriter 450');
+  assert.equal(single.label, 'dymo.address.30252');
+  assert.equal(single.objects.length, 1);
+
+  const bulk = client.buildPayload({
+    designs: [new Label().addText('A').done(), new Label().addText('B').done()]
+  });
+
+  assert.equal(Array.isArray(bulk.labels), true);
+  assert.equal(bulk.labels.length, 2);
+  assert.equal(bulk.labels[0].objects[0].text, 'A');
+});
+
+test('Template rendering replaces nested tokens', () => {
+  const client = new LabelStudioClient({ fetchImpl: async () => ({ ok: true, text: async () => 'ok' }) });
+
+  const rendered = client.renderTemplate(
+    {
+      objects: [
+        { type: 'i-text', text: 'Ticket {{ticket.id}}' },
+        { type: 'qrcode', barcodeData: '{{asset.url}}' }
+      ]
+    },
+    {
+      ticket: { id: 'ABC-100' },
+      asset: { url: 'https://example.com/a' }
+    }
+  );
+
+  assert.equal(rendered.objects[0].text, 'Ticket ABC-100');
+  assert.equal(rendered.objects[1].barcodeData, 'https://example.com/a');
+});
+
+test('setPrinter falls back to first discovered printer', () => {
+  const client = new LabelStudioClient({ fetchImpl: async () => ({ ok: true, text: async () => 'ok' }) });
+  client.printers = ['DYMO A', 'DYMO B'];
+
+  client.setPrinter('Unknown Printer');
+  assert.equal(client.selectedPrinter, 'DYMO A');
+
+  client.setPrinter();
+  assert.equal(client.selectedPrinter, 'DYMO A');
+});
+
+test('Singleton facade exposes Label and Lable aliases', () => {
+  const labelA = new LabelStudio.Label();
+  const labelB = new LabelStudio.Lable();
+
+  assert.ok(labelA instanceof Label);
+  assert.ok(labelB instanceof Label);
+});
+
+test('JSON to JS converter generates builder code', () => {
+  const code = LabelStudio.convertJsonToJs(
+    {
+      printer: 'DYMO LabelWriter 450',
+      label: 'dymo.address.30252',
+      copies: 2,
+      objects: [
+        { type: 'i-text', text: 'Order #1', left: 10, top: 20, fontSize: 30 },
+        { type: 'barcode', barcodeType: 'code128', barcodeData: 'ABC-123', width: 200, height: 80 },
+        { type: 'qrcode', barcodeType: 'qrcode', barcodeData: 'https://example.com' }
+      ]
+    },
+    { includePrintCall: true }
+  );
+
+  assert.match(code, /new LabelStudio\.Label\(\);/);
+  assert.match(code, /\.addText\("Order #1"/);
+  assert.match(code, /\.addBarcode\("ABC-123"/);
+  assert.match(code, /\.addQrCode\("https:\/\/example\.com"/);
+  assert.match(code, /LabelStudio\.setPrinter\("DYMO LabelWriter 450"\);/);
+  assert.match(code, /await LabelStudio\.print\(label, \{ copies: 2 \}\);/);
+});

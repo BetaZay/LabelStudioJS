@@ -1,0 +1,26 @@
+{
+  "printer": "DYMO-LabelWriter-450",
+  "label": "dymo.address.30252",
+  "copies": 1,
+  "designs": [
+    {
+      "objects": [
+        { "type": "i-text", "text": "BIN A-01", "left": 50, "top": 30, "fontSize": 34, "fontWeight": "bold", "fill": "black" },
+        { "type": "barcode", "barcodeType": "code128", "barcodeData": "A-01", "left": 50, "top": 85, "width": 800, "height": 170 }
+      ]
+    },
+    {
+      "objects": [
+        { "type": "i-text", "text": "BIN A-02", "left": 50, "top": 30, "fontSize": 34, "fontWeight": "bold", "fill": "black" },
+        { "type": "barcode", "barcodeType": "code128", "barcodeData": "A-02", "left": 50, "top": 85, "width": 800, "height": 170 }
+      ]
+    },
+    {
+      "objects": [
+        { "type": "qrcode", "barcodeType": "qrcode", "barcodeData": "https://example.com/bin/A-03", "left": 40, "top": 20, "width": 240, "height": 240 },
+        { "type": "i-text", "text": "BIN A-03", "left": 300, "top": 90, "fontSize": 30, "fill": "black" }
+      ]
+    }
+  ]
+}
+

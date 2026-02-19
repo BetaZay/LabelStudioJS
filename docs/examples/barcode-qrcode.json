@@ -1,0 +1,26 @@
+{
+  "printer": "DYMO LabelWriter 450",
+  "label": "dymo.address.30252",
+  "copies": 1,
+  "objects": [
+    {
+      "type": "qrcode",
+      "barcodeType": "qrcode",
+      "barcodeData": "https://example.com/track/INV-100045",
+      "left": 40,
+      "top": 40,
+      "width": 250,
+      "height": 250
+    },
+    {
+      "type": "i-text",
+      "text": "INV-100045",
+      "left": 320,
+      "top": 95,
+      "fontSize": 32,
+      "fontWeight": "bold",
+      "fill": "black"
+    }
+  ]
+}
+

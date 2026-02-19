@@ -1,0 +1,62 @@
+{
+  "version": 1,
+  "label": "dymo.address.30252",
+  "labelType": "dymo.address.30252",
+  "printer": "{{printer.name}}",
+  "copies": 1,
+  "objects": [
+    {
+      "type": "i-text",
+      "left": 65.6,
+      "top": 46.9,
+      "width": 435.9,
+      "height": 45.2,
+      "scaleX": 1.49,
+      "scaleY": 1.49,
+      "angle": 0,
+      "fill": "rgb(0,0,0)",
+      "stroke": null,
+      "strokeWidth": 1,
+      "text": "{{ticket.id}}",
+      "fontSize": 40,
+      "fontFamily": "Arial",
+      "fontWeight": "normal"
+    },
+    {
+      "type": "image",
+      "left": 750,
+      "top": 30,
+      "width": 126,
+      "height": 126,
+      "scaleX": 2.18,
+      "scaleY": 2.18,
+      "angle": 0,
+      "fill": "rgb(0,0,0)",
+      "stroke": null,
+      "strokeWidth": 0,
+      "isBarcode": true,
+      "barcodeData": "{{asset.qr}}",
+      "barcodeType": "qrcode",
+      "displayValue": false,
+      "lockUniScaling": true
+    },
+    {
+      "type": "i-text",
+      "left": 159,
+      "top": 226.9,
+      "width": 533.6,
+      "height": 45.2,
+      "scaleX": 1,
+      "scaleY": 1,
+      "angle": 0,
+      "fill": "rgb(0,0,0)",
+      "stroke": null,
+      "strokeWidth": 1,
+      "text": "{{asset.footer}}",
+      "fontSize": 40,
+      "fontFamily": "Arial",
+      "fontWeight": "normal"
+    }
+  ]
+}
+
